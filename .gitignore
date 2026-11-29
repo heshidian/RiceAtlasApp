@@ -1,0 +1,8 @@
+.Rhistory
+.RData
+.Rproj.user/
+Rplots.pdf
+*.Rcheck/
+*.tar.gz
+*.tar.gz.part*
+.DS_Store
