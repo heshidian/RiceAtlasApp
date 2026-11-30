@@ -10,13 +10,13 @@ required.
 ## Search the atlas
 
 Enter a RAPDB gene ID such as `Os12g0291100` on Home. The result cards open the
-snRNA and snATAC views when the gene is present. Enter a genomic interval such
-as `1:100000-120000` to open the snATAC genome view; the RNA card is inactive
-for interval searches.
+snRNA-seq and snATAC-seq views when the gene is present. Enter a genomic
+interval such as `1:100000-120000` to open the snATAC-seq genome view; the RNA
+card is inactive for interval searches.
 
-## Explore snRNA expression
+## Explore snRNA-seq expression
 
-The snRNA t-SNE can be colored by cell type, tissue, or a gene's expression.
+The snRNA-seq t-SNE can be colored by cell type, tissue, or a gene's expression.
 Click a group in the legend to highlight its cells while keeping other cells
 visible in gray. For gene expression, enter a RAPDB ID or gene symbol, select
 any tissues and cell types, then click **Update view**. An empty filter includes
@@ -26,9 +26,9 @@ remain in gray. Violin or dot plots above the map summarize only the matching
 cells. The expression color scale is inside the t-SNE panel, and export size
 can be adjusted.
 
-## Explore snATAC activity
+## Explore snATAC-seq activity
 
-The snATAC cell map uses the `TSNE_withBatchEffect` embedding. In **Feature
+The snATAC-seq cell map uses the `TSNE_withBatchEffect` embedding. In **Feature
 activity**, choose a RAPDB gene score, TF motif, or peak interval. Activity is
 shown on a t-SNE map or as violin plots by cell type and tissue. Select any
 tissues and cell types, then click **Apply filters** to update both activity
@@ -37,7 +37,7 @@ export size can be adjusted.
 
 ## Inspect accessibility tracks
 
-Search for a gene or interval in the snATAC browser, or enter a locus in the
+Search for a gene or interval in the snATAC-seq browser, or enter a locus in the
 **Accessibility tracks** panel. The panel initially shows five cell-type
 coverage tracks for faster loading: Cortex, Epidermis, Inflorescence meristem
 (IM), Mesophyll (MO), and Phloem. Choose **Tissues** to use the six tissue
@@ -77,12 +77,12 @@ Plots can be downloaded as PDF, PNG, or JPG with custom width and height.
 ## Download selected data
 
 The **Downloads** page uses the selections already made in the atlas. For
-snRNA, it exports the current gene's raw counts and log-normalized expression
+snRNA-seq, it exports the current gene's raw counts and log-normalized expression
 for cells matching the applied tissue and cell-type filters, plus a matching
 cell metadata CSV. The expression formula is
 `log1p(raw_count / cells$n_count * 10000)`.
 
-For snATAC, it exports the selected gene score, TF motif, or peak values and
+For snATAC-seq, it exports the selected gene score, TF motif, or peak values and
 metadata for cells matching the applied Feature activity filters. The bigWig
 ZIP contains the applied cell-type or tissue tracks for the current genomic
 window, at 1 bp resolution and in group CPM units. The peak annotation TSV

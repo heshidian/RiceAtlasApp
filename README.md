@@ -25,15 +25,15 @@ be compiled from source on Windows, install the matching
 
 ## App pages
 
-### snRNA Atlas
+### snRNA-seq Atlas
 
-![snRNA expression across cell types and tissues](inst/app/www/guide/02-snrna.png)
+![snRNA-seq expression across cell types and tissues](inst/app/www/guide/02-snrna.png)
 
-### snATAC Browser: feature activity
+### snATAC-seq Browser: feature activity
 
-![snATAC feature activity](inst/app/www/guide/03-snatac-activity.png)
+![snATAC-seq feature activity](inst/app/www/guide/03-snatac-activity.png)
 
-### snATAC Browser: genome tracks
+### snATAC-seq Browser: genome tracks
 
 ![Chromatin accessibility, reference annotations, and SNP tracks](inst/app/www/guide/04-genome-tracks.png)
 

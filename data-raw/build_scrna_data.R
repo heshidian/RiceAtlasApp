@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 
-# Build the installed snRNA data from a final annotated Seurat object.
+# Build the installed snRNA-seq data from a final annotated Seurat object.
 # Usage: Rscript data-raw/build_scrna_data.R SEURAT.rds GENE_ID_MAP.rds Colors.RData
 
 args <- commandArgs(trailingOnly = TRUE)
