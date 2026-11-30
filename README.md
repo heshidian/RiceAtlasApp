@@ -22,3 +22,25 @@ The repository includes approximately 3.8 GB of atlas data, so installation
 requires a substantial download and free disk space. If a dependency needs to
 be compiled from source on Windows, install the matching
 [Rtools](https://cran.r-project.org/bin/windows/Rtools/) version first.
+
+## App pages
+
+### snRNA Atlas
+
+![snRNA expression across cell types and tissues](inst/app/www/guide/02-snrna.png)
+
+### snATAC Browser: feature activity
+
+![snATAC feature activity](inst/app/www/guide/03-snatac-activity.png)
+
+### snATAC Browser: genome tracks
+
+![Chromatin accessibility, reference annotations, and SNP tracks](inst/app/www/guide/04-genome-tracks.png)
+
+### Downloads
+
+![Downloads page](inst/app/www/guide/05-downloads.png)
+
+### Guide
+
+![Guide page](docs/images/guide.png)
