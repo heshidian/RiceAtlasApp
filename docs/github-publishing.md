@@ -26,7 +26,7 @@ git push
 git add inst/extdata/scatac/matrices/peak_all_cells
 git commit -m "Add full ATAC peak matrix"
 git push
-git tag -a v0.0.1 -m "Rice Cell Atlas 0.0.1"
+git tag -a v0.0.1 -m "Rice Single-Nucleus Atlas 0.0.1"
 git push origin v0.0.1
 ```
 
@@ -37,12 +37,5 @@ separately.
 
 ## Reader installation
 
-Readers should clone the final repository, install the dependencies listed in
-the README, and install the package from the source directory:
-
-```sh
-git clone --depth 1 https://github.com/heshidian/RiceAtlasApp.git
-R CMD INSTALL RiceAtlasApp
-```
-
-Then launch the app from R with `RiceAtlasApp::run_app()`.
+Readers on Windows, macOS, and Linux can use the R Console commands in the
+[README](../README.md) to install the package and launch the app.

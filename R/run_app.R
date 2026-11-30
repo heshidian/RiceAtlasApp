@@ -1,4 +1,4 @@
-#' Launch the Rice Cell Atlas application
+#' Launch the Rice Single-Nucleus Atlas application
 #'
 #' Opens the locally installed Shiny application in a browser.
 #'

@@ -68,14 +68,40 @@ load_scatac_genome <- function() {
   peaks <- readRDS(file.path(data_dir, "peaks.rds"))
   genes <- readRDS(file.path(data_dir, "genes.rds"))
   exons <- readRDS(file.path(data_dir, "exons.rds"))
+  snps <- readRDS(file.path(data_dir, "snps.rds"))
+  snp_manifest <- readRDS(file.path(data_dir, "snp_manifest.rds"))
+  annotation_manifest <- readRDS(file.path(data_dir, "annotation_manifest.rds"))
+  annotation_tracks <- annotation_manifest$tracks
+  annotations <- stats::setNames(lapply(annotation_tracks$key, function(key) {
+    readRDS(file.path(data_dir, paste0("annotation_", key, ".rds")))
+  }), annotation_tracks$key)
   stopifnot(nrow(peaks) == manifest$n_peaks,
             "peak_class" %in% names(peaks),
             sum(!is.na(peaks$peak_class)) == manifest$n_classified_peaks,
             nrow(genes) == manifest$n_genes,
             nrow(exons) == manifest$n_exons,
+            nrow(snps) == snp_manifest$n_associations,
+            all(c("chr", "pos", "snp_id", "ref", "alt", "trait",
+                  "trait_renamed", "database", "neg_log10p", "association_id") %in%
+                names(snps)),
+            all(snps$pos >= 1L &
+                  snps$pos <= manifest$chromosome_lengths[snps$chr]),
+            identical(snp_manifest$genome_build, manifest$genome_build),
+            identical(annotation_manifest$genome_build, manifest$genome_build),
+            length(annotations) == 6L,
+            all(vapply(seq_along(annotations), function(i) {
+              x <- annotations[[i]]
+              nrow(x) == annotation_tracks$n_intervals[[i]] &&
+                all(c("chr", "start", "end", "feature_id") %in% names(x)) &&
+                all(x$start >= 1L & x$start <= x$end &
+                      x$end <= manifest$chromosome_lengths[x$chr])
+            }, logical(1))),
             manifest$coverage_resolution_bp == 1L)
   list(dir = data_dir, manifest = manifest, peaks = peaks,
-       genes = genes, exons = exons)
+       genes = genes, exons = exons, snps = snps,
+       snp_manifest = snp_manifest,
+       annotation_manifest = annotation_manifest,
+       annotations = annotations)
 }
 
 scatac_genome <- load_scatac_genome()
@@ -102,6 +128,16 @@ peak_download_table <- function(genome, region) {
     genomic_region = peaks$type, peak_score = peaks$score,
     stringsAsFactors = FALSE
   )
+}
+
+snp_download_table <- function(genome, region) {
+  snps <- genome$snps
+  snps <- snps[snps$chr == region$chr & snps$pos >= region$start &
+                 snps$pos <= region$end, , drop = FALSE]
+  names(snps)[names(snps) == "neg_log10p"] <- "negative_log10_p"
+  names(snps)[names(snps) == "pos"] <- "position"
+  names(snps)[names(snps) == "chr"] <- "chromosome"
+  snps
 }
 
 link_download_table <- function(genome, region) {
@@ -236,7 +272,8 @@ genome_group_profiles <- function(genome, region, group_keys) {
 
 prepare_genome_plot_data <- function(genome, region, group_keys,
                                      show_peaks = TRUE, show_links = TRUE,
-                                     coverage = NULL) {
+                                     coverage = NULL,
+                                     annotation_keys = genome$annotation_manifest$tracks$key) {
   if (is.null(coverage))
     coverage <- genome_group_profiles(genome, region, group_keys)
   groups <- coverage$groups
@@ -262,6 +299,25 @@ prepare_genome_plot_data <- function(genome, region, group_keys,
     "<br>Class: ", peaks$display_class,
     "<br>Genomic region: ", peaks$type
   )
+
+  snps <- genome$snps[genome$snps$chr == region$chr &
+                        genome$snps$pos >= region$start &
+                        genome$snps$pos <= region$end, , drop = FALSE]
+  all_snp_count <- nrow(snps)
+  snps$hover_label <- paste0(
+    "SNP: ", snps$snp_id,
+    "<br>Position: ", snps$chr, ":", format(snps$pos, big.mark = ","),
+    "<br>Alleles: ", snps$ref, " → ", snps$alt,
+    "<br>Trait: ", snps$trait_renamed,
+    ifelse(snps$trait == snps$trait_renamed, "",
+           paste0("<br>Original trait: ", snps$trait)),
+    "<br>Source: ", snps$database,
+    "<br>−log10(P): ", ifelse(is.na(snps$neg_log10p), "Not reported",
+                                 format(signif(snps$neg_log10p, 4), trim = TRUE))
+  )
+
+  annotation_info <- genome$annotation_manifest$tracks
+  annotation_keys <- annotation_keys[annotation_keys %in% annotation_info$key]
 
   gene_index <- which(genome$genes$chr == region$chr &
                         genome$genes$end >= region$start &
@@ -309,7 +365,59 @@ prepare_genome_plot_data <- function(genome, region, group_keys,
   gene_top <- if (nrow(genes)) max(genes$y) + 0.25 else 0.6
   link_base <- gene_top + 0.45
   peak_y <- gene_top + 1.5
-  coverage_low <- gene_top + 2.5
+  snp_base <- gene_top + 2.25
+  snps$y <- snp_base + 0.07 +
+    0.65 * pmin(ifelse(is.na(snps$neg_log10p), 0, snps$neg_log10p), 25) / 25
+  annotation_y <- stats::setNames(
+    snp_base + 1.15 + 0.64 * (rev(seq_along(annotation_keys)) - 1L),
+    annotation_keys)
+  annotation_rows <- lapply(annotation_keys, function(key) {
+    intervals <- genome$annotations[[key]]
+    intervals <- intervals[
+      intervals$chr == region$chr & intervals$end >= region$start &
+        intervals$start <= region$end, , drop = FALSE]
+    original_count <- nrow(intervals)
+    intervals$midpoint <- (pmax(intervals$start, region$start) +
+                             pmin(intervals$end, region$end)) / 2
+    intervals$display_count <- 1L
+    if (nrow(intervals) > 2000L) {
+      bin_width <- (region$end - region$start + 1) / 800
+      bin <- pmin(799L, as.integer((intervals$midpoint - region$start) /
+                                   bin_width))
+      members <- split(seq_len(nrow(intervals)), bin)
+      first <- vapply(members, `[[`, integer(1), 1L)
+      counts <- lengths(members)
+      starts <- vapply(members, function(index) min(intervals$start[index]),
+                       integer(1))
+      ends <- vapply(members, function(index) max(intervals$end[index]),
+                     integer(1))
+      intervals <- intervals[first, , drop = FALSE]
+      intervals$start <- starts
+      intervals$end <- ends
+      intervals$display_count <- as.integer(counts)
+      intervals$midpoint <- (starts + ends) / 2
+    }
+    intervals$track <- key
+    intervals$y <- unname(annotation_y[[key]])
+    label <- annotation_info$label[match(key, annotation_info$key)]
+    intervals$hover_label <- paste0(
+      label, ": ", intervals$chr, ":",
+      format(intervals$start, big.mark = ","), "–",
+      format(intervals$end, big.mark = ","),
+      "<br>", ifelse(intervals$display_count == 1L,
+                     paste0("Source interval: ", intervals$feature_id),
+                     paste0("Display summary: ", intervals$display_count,
+                            " source intervals")))
+    list(data = intervals, count = original_count)
+  })
+  annotations <- if (length(annotation_rows))
+    do.call(rbind, lapply(annotation_rows, `[[`, "data")) else
+    data.frame(chr = character(), start = integer(), end = integer(),
+               feature_id = character(), display_count = integer(),
+               track = character(), y = numeric(),
+               midpoint = numeric(), hover_label = character())
+  coverage_low <- if (length(annotation_y)) max(annotation_y) + 0.9 else
+    gene_top + 3.15
   profile_data$baseline <- profile_data$baseline + coverage_low - 3
   profile_data$y <- profile_data$y + coverage_low - 3
   exons <- genome$exons[
@@ -371,6 +479,11 @@ prepare_genome_plot_data <- function(genome, region, group_keys,
                        direction = character())
   list(region = region, groups = groups, profiles = profile_data,
        max_signal = max_signal, peaks = peaks, all_peak_count = all_peak_count,
+       snps = snps, all_snp_count = all_snp_count, snp_base = snp_base,
+       annotations = annotations, annotation_y = annotation_y,
+       all_annotation_count = sum(vapply(annotation_rows, `[[`, integer(1),
+                                          "count")),
+       annotation_info = annotation_info,
        genes = genes, all_gene_count = all_gene_count, exons = exons,
        links = visible_links, all_link_count = all_link_count, arcs = arcs,
        gene_top = gene_top, link_base = link_base, peak_y = peak_y,
@@ -391,9 +504,14 @@ genome_track_plot <- function(data, celltype_colors, tissue_colors) {
               `Positive link` = "#b45339", `Negative link` = "#6d86a3")
   tick_values <- c(if (n_groups)
     n_groups - seq_len(n_groups) + data$coverage_low + 0.35 else numeric(),
-    data$peak_y, data$link_base + 0.25, data$gene_top / 2)
-  tick_labels <- c(paste0(data$groups$type, ": ", data$groups$label),
-                   "Peaks", "Peak–gene links", "Genes")
+    unname(data$annotation_y),
+    data$snp_base + 0.38, data$peak_y,
+    data$link_base + 0.25, data$gene_top / 2)
+  tick_labels <- c(if (n_groups)
+    paste0(data$groups$type, ": ", data$groups$label) else character(),
+                   data$annotation_info$label[
+                     match(names(data$annotation_y), data$annotation_info$key)],
+                   "Trait-associated SNPs", "Peaks", "Peak–gene links", "Genes")
   plot <- ggplot2::ggplot() +
     ggplot2::scale_x_continuous(labels = function(x) format(x, big.mark = ",",
                                                          scientific = FALSE, trim = TRUE)) +
@@ -419,6 +537,38 @@ genome_track_plot <- function(data, celltype_colors, tissue_colors) {
                          ggplot2::aes(x = x, y = y, color = group,
                                       group = group),
                          linewidth = 0.5, show.legend = FALSE)
+  }
+  if (length(data$annotation_y)) {
+    plot <- plot + ggplot2::geom_hline(yintercept = unname(data$annotation_y),
+                                       color = "#eee2d7", linewidth = 0.25)
+    for (key in names(data$annotation_y)) {
+      intervals <- data$annotations[data$annotations$track == key, , drop = FALSE]
+      if (!nrow(intervals)) next
+      color <- data$annotation_info$color[
+        match(key, data$annotation_info$key)]
+      plot <- plot + suppressWarnings(ggplot2::geom_segment(
+        data = intervals,
+        ggplot2::aes(x = start, xend = end, y = y, yend = y,
+                     text = hover_label),
+        color = color, linewidth = 3, lineend = "butt",
+        show.legend = FALSE))
+      if (identical(key, "conserved")) {
+        plot <- plot + suppressWarnings(ggplot2::geom_point(
+          data = intervals,
+          ggplot2::aes(x = midpoint, y = y, text = hover_label),
+          color = color, size = 0.65, alpha = 0.8,
+          show.legend = FALSE))
+      }
+    }
+  }
+  plot <- plot + ggplot2::geom_hline(yintercept = data$snp_base,
+                                     color = "#e6d8cb", linewidth = 0.3)
+  if (nrow(data$snps)) {
+    plot <- plot + suppressWarnings(ggplot2::geom_point(
+      data = data$snps,
+      ggplot2::aes(x = pos, y = y, text = hover_label),
+      color = "#7953a6", size = 1.5, alpha = 0.82,
+      show.legend = FALSE))
   }
   if (isTRUE(data$show_peaks) && nrow(data$peaks)) {
     plot <- plot + suppressWarnings(ggplot2::geom_segment(
@@ -871,13 +1021,24 @@ home_result_card <- function(index, title, description, preview, state, button_i
   )
 }
 
+guide_screenshot <- function(file_name, alt_text) {
+  path <- paste0("guide/", file_name)
+  tags$figure(
+    class = "guide-screenshot",
+    tags$a(href = path, target = "_blank", rel = "noopener noreferrer",
+           tags$img(src = path, alt = alt_text, loading = "lazy")),
+    tags$figcaption("Click image to enlarge")
+  )
+}
+
 ui <- navbarPage(
-  title = tags$span(class = "app-brand", "RICE", tags$span("CELL ATLAS")),
+  title = tags$span(class = "app-brand", "RICE", tags$span("NUCLEUS ATLAS")),
   id = "page",
   collapsible = TRUE,
   header = tags$head(
     tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"),
-    tags$link(rel = "stylesheet", type = "text/css", href = "style.css"),
+    tags$link(rel = "stylesheet", type = "text/css",
+              href = paste0("style.css?v=", as.integer(file.info("www/style.css")$mtime))),
     tags$script(htmltools::HTML(
       "document.addEventListener('keydown', function (event) {
          if (event.target && event.target.id === 'home_query' && event.key === 'Enter') {
@@ -896,7 +1057,7 @@ ui <- navbarPage(
         class = "hero",
         tags$div(
           class = "hero-copy",
-          tags$span(class = "eyebrow", "RICE SINGLE-CELL ATLAS"),
+          tags$span(class = "eyebrow", "RICE SINGLE-NUCLEUS ATLAS"),
           tags$h1("Explore expression and chromatin accessibility together."),
           tags$p(
             "A focused interface for examining cell identities, gene expression,",
@@ -928,11 +1089,11 @@ ui <- navbarPage(
   ),
 
   tabPanel(
-    title = "scRNA Atlas", value = "rna",
+    title = "snRNA Atlas", value = "rna",
     tags$main(
       class = "site-shell workspace-shell",
       page_intro(
-        "01 / TRANSCRIPTOME", "scRNA Atlas",
+        "01 / TRANSCRIPTOME", "snRNA Atlas",
         "Explore cell-type annotations and gene expression in a t-SNE view."
       ),
       tags$div(
@@ -952,27 +1113,6 @@ ui <- navbarPage(
                         "Gene expression" = "expression"),
             selected = "celltype"
           ),
-          conditionalPanel(
-            "input.rna_color === 'expression'",
-            tags$div(
-              class = "expression-scale-controls",
-              tags$p(class = "small-label", "EXPRESSION COLOR SCALE"),
-              colourpicker::colourInput("rna_color_low", "Low", value = "#dedbd8"),
-              colourpicker::colourInput("rna_color_mid", "Middle", value = "#ebc49c"),
-              colourpicker::colourInput("rna_color_high", "High", value = "#a95136"),
-              radioButtons("rna_range_mode", "Color bar range",
-                           choices = c("Auto" = "auto", "Manual" = "manual"),
-                           selected = "auto", inline = TRUE),
-              conditionalPanel(
-                "input.rna_range_mode === 'manual'",
-                tags$div(
-                  class = "expression-range-fields",
-                  numericInput("rna_color_min", "Min", value = 0, min = 0, step = 0.1),
-                  numericInput("rna_color_max", "Max", value = 4, min = 0, step = 0.1)
-                )
-              )
-            )
-          ),
           tags$p(class = "small-label", "GENE EXPRESSION CELL FILTERS"),
           selectizeInput("rna_tissue", "Tissues", choices = NULL,
                          multiple = TRUE,
@@ -985,26 +1125,10 @@ ui <- navbarPage(
           actionButton("rna_search", "Update view", class = "btn-primary-app full-width"),
           tags$div(class = "panel-divider"),
           tags$p(class = "small-label", "CROSS-MODALITY"),
-          actionButton("rna_to_atac", "View this gene in scATAC →", class = "btn-text-app")
+          actionButton("rna_to_atac", "View this gene in snATAC →", class = "btn-text-app")
         ),
         tags$div(
           class = "primary-column",
-          tags$section(
-            class = "visual-panel tsne-panel",
-            tags$div(
-              class = "visual-heading",
-              tags$div(tags$span(class = "eyebrow", "CELL MAP"), tags$h2("t-SNE")),
-              tags$div(class = "plot-heading-actions",
-                       tags$span(class = "view-status",
-                                 textOutput("rna_data_status", inline = TRUE)),
-                       plot_export_controls("rna_tsne_export_format", "rna_tsne_download",
-                                            "rna_tsne_export_width", "rna_tsne_export_height",
-                                            23, 20))
-            ),
-            uiOutput("rna_map"),
-            tags$p(class = "tsne-highlight-status",
-                   textOutput("rna_tsne_highlight_status", inline = TRUE))
-          ),
           tags$section(
             class = "visual-panel expression-panel",
             tags$div(
@@ -1026,7 +1150,7 @@ ui <- navbarPage(
                                                      "rna_celltype_download",
                                                      "rna_celltype_export_width",
                                                      "rna_celltype_export_height", 23, 23)),
-                       plotOutput("rna_celltype_group_plot", height = "720px")),
+                       plotOutput("rna_celltype_group_plot", height = "560px")),
               tags$div(class = "expression-plot-card",
                        tags$div(class = "expression-card-heading",
                                 tags$h3("By tissue"),
@@ -1034,8 +1158,54 @@ ui <- navbarPage(
                                                      "rna_tissue_download",
                                                      "rna_tissue_export_width",
                                                      "rna_tissue_export_height", 23, 13)),
-                       plotOutput("rna_tissue_group_plot", height = "420px"))
+                       plotOutput("rna_tissue_group_plot", height = "560px"))
             )
+          ),
+          tags$section(
+            class = "visual-panel tsne-panel",
+            tags$div(
+              class = "visual-heading",
+              tags$div(tags$span(class = "eyebrow", "CELL MAP"), tags$h2("t-SNE")),
+              tags$div(class = "plot-heading-actions",
+                       tags$span(class = "view-status",
+                                 textOutput("rna_data_status", inline = TRUE)),
+                       plot_export_controls("rna_tsne_export_format", "rna_tsne_download",
+                                            "rna_tsne_export_width", "rna_tsne_export_height",
+                                            23, 20))
+            ),
+            conditionalPanel(
+              "input.rna_color === 'expression'",
+              tags$div(
+                class = "expression-scale-controls rna-tsne-scale-controls",
+                tags$p(class = "small-label", "EXPRESSION COLOR SCALE"),
+                tags$div(
+                  class = "rna-tsne-scale-grid",
+                  tags$div(
+                    class = "rna-tsne-palette-controls",
+                    colourpicker::colourInput("rna_color_low", "Low", value = "#dedbd8"),
+                    colourpicker::colourInput("rna_color_mid", "Middle", value = "#ebc49c"),
+                    colourpicker::colourInput("rna_color_high", "High", value = "#a95136")
+                  ),
+                  tags$div(
+                    class = "rna-tsne-range-controls",
+                    radioButtons("rna_range_mode", "Color bar range",
+                                 choices = c("Auto" = "auto", "Manual" = "manual"),
+                                 selected = "auto", inline = TRUE),
+                    conditionalPanel(
+                      "input.rna_range_mode === 'manual'",
+                      tags$div(
+                        class = "expression-range-fields",
+                        numericInput("rna_color_min", "Min", value = 0, min = 0, step = 0.1),
+                        numericInput("rna_color_max", "Max", value = 4, min = 0, step = 0.1)
+                      )
+                    )
+                  )
+                )
+              )
+            ),
+            uiOutput("rna_map"),
+            tags$p(class = "tsne-highlight-status",
+                   textOutput("rna_tsne_highlight_status", inline = TRUE))
           ),
           tags$div(
             class = "detail-grid",
@@ -1058,11 +1228,11 @@ ui <- navbarPage(
   ),
 
   tabPanel(
-    title = "scATAC Browser", value = "atac",
+    title = "snATAC Browser", value = "atac",
     tags$main(
       class = "site-shell workspace-shell",
       page_intro(
-        "02 / CHROMATIN", "scATAC Browser",
+        "02 / CHROMATIN", "snATAC Browser",
         "Inspect ATAC cell annotations, then compare accessibility across tissues or cell types."
       ),
       tags$div(
@@ -1081,7 +1251,7 @@ ui <- navbarPage(
                        selected = "celltype"),
           tags$div(class = "panel-divider"),
           tags$p(class = "small-label", "CROSS-MODALITY"),
-          actionButton("atac_to_rna", "View this gene in scRNA →", class = "btn-text-app")
+          actionButton("atac_to_rna", "View this gene in snRNA →", class = "btn-text-app")
         ),
         tags$div(
           class = "primary-column",
@@ -1200,7 +1370,7 @@ ui <- navbarPage(
               tags$div(tags$span(class = "eyebrow", "GENOME VIEW"), tags$h2("Accessibility tracks")),
               plot_export_controls("atac_genome_export_format", "atac_genome_download",
                                    "atac_genome_export_width", "atac_genome_export_height",
-                                   28, 36)
+                                   28, 45)
             ),
             tags$div(
               class = "genome-locus-search",
@@ -1221,7 +1391,7 @@ ui <- navbarPage(
                   "input.atac_track_grouping === 'celltype'",
                   selectizeInput("atac_track_celltypes", "Cell types",
                                  choices = NULL, multiple = TRUE,
-                                 options = list(placeholder = "All cell types"))
+                                 options = list(placeholder = "Select cell types"))
                 ),
                 conditionalPanel(
                   "input.atac_track_grouping === 'tissue'",
@@ -1231,7 +1401,12 @@ ui <- navbarPage(
                 )
               ),
               tags$p(class = "expression-plot-note",
-                     "Leave the filter empty to show every track in the selected group. Click Apply filters after choosing tracks."),
+                     "Five cell types are shown by default for faster loading. Change the selection and click Apply filters; an empty selection shows every track in the chosen group."),
+              selectizeInput("atac_annotation_tracks", "Reference annotation tracks",
+                             choices = NULL, multiple = TRUE,
+                             options = list(placeholder = "Select conserved or histone-mark tracks")),
+              tags$p(class = "expression-plot-note",
+                     "All six reference annotation tracks are shown by default. Clear the selection to hide them, then click Apply filters."),
               actionButton("atac_apply_track_filters", "Apply filters",
                            class = "btn-primary-app"),
               tags$div(class = "genome-track-layers",
@@ -1245,6 +1420,8 @@ ui <- navbarPage(
             ),
             tags$p(class = "expression-plot-note",
                    "Base-resolution insertion coverage; values are normalized to insertions per million within each group. Wide views are summarized only for display."),
+            tags$p(class = "expression-plot-note",
+                   "Conserved elements and five histone-mark interval sets are shown by chromosome and genomic position. The SNP track shows trait-associated variants from Supplementary Table 16. SNP point height represents −log10(P), capped at 25 for display; hover for exact values and annotations."),
             uiOutput("atac_genome_plot_ui"),
             tags$p(class = "expression-plot-note",
                    textOutput("atac_genome_summary", inline = TRUE))
@@ -1283,27 +1460,27 @@ ui <- navbarPage(
         class = "download-grid",
         tags$article(
           class = "download-card",
-          tags$span(class = "eyebrow", "SC RNA"),
+          tags$span(class = "eyebrow", "SN RNA"),
           tags$h2("Expression and metadata"),
           tags$p("Export the current gene's raw counts and log-normalized expression for cells matching the applied RNA tissue and cell-type filters."),
           uiOutput("download_rna_selection"),
           downloadButton("download_rna_expression", "Download selected gene expression (CSV)",
                          class = "btn-primary-app"),
-          downloadButton("download_rna_metadata", "Download matching scRNA metadata (CSV)",
+          downloadButton("download_rna_metadata", "Download matching snRNA metadata (CSV)",
                          class = "btn-primary-app"),
-          actionLink("download_go_rna", "Choose a gene in scRNA Atlas →")
+          actionLink("download_go_rna", "Choose a gene in snRNA Atlas →")
         ),
         tags$article(
           class = "download-card",
-          tags$span(class = "eyebrow", "SC ATAC"),
+          tags$span(class = "eyebrow", "SN ATAC"),
           tags$h2("Feature activity and metadata"),
           tags$p("Export the current gene score, motif, or peak values for cells matching the applied ATAC activity filters."),
           uiOutput("download_atac_selection"),
           downloadButton("download_atac_activity", "Download selected feature activity (CSV)",
                          class = "btn-primary-app"),
-          downloadButton("download_atac_metadata", "Download matching scATAC metadata (CSV)",
+          downloadButton("download_atac_metadata", "Download matching snATAC metadata (CSV)",
                          class = "btn-primary-app"),
-          actionLink("download_go_atac", "Choose a feature in scATAC Browser →")
+          actionLink("download_go_atac", "Choose a feature in snATAC Browser →")
         ),
         tags$article(
           class = "download-card",
@@ -1313,16 +1490,18 @@ ui <- navbarPage(
           uiOutput("download_genome_selection"),
           downloadButton("download_bigwigs", "Download selected tracks (ZIP)",
                          class = "btn-primary-app"),
-          actionLink("download_go_genome", "Choose tracks and locus in scATAC Browser →")
+          actionLink("download_go_genome", "Choose tracks and locus in snATAC Browser →")
         ),
         tags$article(
           class = "download-card",
           tags$span(class = "eyebrow", "GENOME ANNOTATIONS"),
-          tags$h2("Peaks and associations"),
-          tags$p("Export peaks overlapping the current locus and its peak–gene associations. After a gene search, the association file contains links for that gene in the current window."),
+          tags$h2("Peaks, links, and SNPs"),
+          tags$p("Export peaks and SNP–trait associations in the current locus, plus its peak–gene links. After a gene search, the link file contains associations for that gene in the current window."),
           downloadButton("download_peaks", "Download peaks in current locus (TSV)",
                          class = "btn-primary-app"),
           downloadButton("download_links", "Download links in current locus (TSV)",
+                         class = "btn-primary-app"),
+          downloadButton("download_snps", "Download SNPs in current locus (TSV)",
                          class = "btn-primary-app")
         )
       )
@@ -1340,31 +1519,36 @@ ui <- navbarPage(
           class = "guide-card",
           tags$span(class = "card-index", "01 / SEARCH THE ATLAS"),
           tags$h2("Start on the home page"),
-          tags$p("Enter a RAPDB gene ID to open RNA expression or ATAC gene score and nearby genome tracks. Enter a chromosome interval to open ATAC genome tracks directly. Unavailable results appear as grey cards.")
+          tags$p("Enter a RAPDB gene ID to open RNA expression or ATAC gene score and nearby genome tracks. Enter a chromosome interval to open ATAC genome tracks directly. Unavailable results appear as grey cards."),
+          guide_screenshot("01-home.png", "Home page showing a RAPDB gene search and result cards")
         ),
         tags$article(
           class = "guide-card",
           tags$span(class = "card-index", "02 / RNA EXPRESSION"),
-          tags$h2("Explore the scRNA atlas"),
-          tags$p("Color the t-SNE by cell type, tissue, or gene expression. Enter a gene and choose multiple tissues or cell types, then click Update view: matching cells remain colored and the others stay grey. The same applied filters update violin or dot plots by cell type and tissue. Adjust the color scale and download plots at a chosen size.")
+          tags$h2("Explore the snRNA atlas"),
+          tags$p("Color the t-SNE by cell type, tissue, or gene expression. Enter a gene and choose multiple tissues or cell types, then click Update view: matching cells remain colored and the others stay grey. The same applied filters update violin or dot plots above the t-SNE by cell type and tissue. Adjust the expression color scale inside the t-SNE panel and download plots at a chosen size."),
+          guide_screenshot("02-snrna.png", "snRNA atlas showing expression by cell type and tissue")
         ),
         tags$article(
           class = "guide-card",
           tags$span(class = "card-index", "03 / ATAC ACTIVITY"),
           tags$h2("Explore ATAC features"),
-          tags$p("Use the ATAC t-SNE cell map, then choose a RAPDB gene score, TF motif, or peak interval. View feature activity on t-SNE or as violin plots by cell type and tissue. Choose tissues and cell types, then click Apply filters to update both activity views. Adjust the t-SNE color scale and download plots at a chosen size.")
+          tags$p("Use the ATAC t-SNE cell map, then choose a RAPDB gene score, TF motif, or peak interval. View feature activity on t-SNE or as violin plots by cell type and tissue. Choose tissues and cell types, then click Apply filters to update both activity views. Adjust the t-SNE color scale and download plots at a chosen size."),
+          guide_screenshot("03-snatac-activity.png", "snATAC feature activity controls and gene score t-SNE")
         ),
         tags$article(
           class = "guide-card",
           tags$span(class = "card-index", "04 / GENOME TRACKS"),
-          tags$h2("Inspect accessibility and links"),
-          tags$p("Search a gene or locus in the ATAC browser. In the Accessibility tracks panel, show all cell-type or tissue coverage tracks, or select tracks and click Apply filters. Drag to zoom; the locus field can set a precise range. Inspect four peak classes, gene IDs with +/− strand direction, and positive or negative peak–gene links. The Association panel lists pairs whose peak overlaps the current window and whose gene TSS lies inside it.")
+          tags$h2("Inspect accessibility and annotations"),
+          tags$p("Search a gene or locus in the ATAC browser. Five cell-type coverage tracks appear by default; select others or switch to tissues, then click Apply filters. Six reference annotation tracks show conserved elements and five histone marks; select any combination in the same panel. Intervals are placed by chromosome and genomic position. Inspect peak classes, SNP–trait associations, gene IDs with strand direction, and peak–gene links. Drag to zoom or enter a precise locus."),
+          guide_screenshot("04-genome-tracks.png", "snATAC genome view showing conserved elements and five histone-mark tracks")
         ),
         tags$article(
           class = "guide-card",
           tags$span(class = "card-index", "05 / DOWNLOAD DATA"),
           tags$h2("Export current selections"),
-          tags$p("The Downloads page exports the current RNA gene and matching cells, the selected ATAC feature and matching cells, and bigWigs for the applied tracks in the current genomic window. Peak annotations and peak–gene links are exported for that window.")
+          tags$p("The Downloads page exports the current RNA gene and matching cells, the selected ATAC feature and matching cells, and bigWigs for the applied tracks in the current genomic window. Peak annotations, peak–gene links, and SNP–trait associations are exported for that window."),
+          guide_screenshot("05-downloads.png", "Downloads page showing expression, activity, bigWig, peak, link, and SNP exports")
         )
       )
     )
@@ -1373,6 +1557,17 @@ ui <- navbarPage(
 
 server <- function(input, output, session) {
   go_to <- function(page) updateNavbarPage(session, "page", selected = page)
+  default_track_labels <- c("Cortex", "Epidermis",
+                            "Inflorescence meristem (IM)", "Mesophyll (MO)",
+                            "Phloem")
+  default_celltype_track_keys <- if (is.null(scatac_genome)) character(0) else {
+    available <- scatac_genome$manifest$groups
+    available <- available[available$type == "Cell type", , drop = FALSE]
+    preferred <- available$key[match(default_track_labels, available$label)]
+    head(unique(c(preferred[!is.na(preferred)], available$key)), 5L)
+  }
+  default_annotation_keys <- if (is.null(scatac_genome)) character(0) else
+    scatac_genome$annotation_manifest$tracks$key
   home_query_state <- reactiveVal(NULL)
   selected_rna_gene <- reactiveVal(NULL)
   highlighted_type <- reactiveVal(NULL)
@@ -1380,8 +1575,9 @@ server <- function(input, output, session) {
                                                 celltypes = character(0)))
   genome_region <- reactiveVal(NULL)
   applied_genome_track_filters <- reactiveVal(list(grouping = "celltype",
-                                                   celltypes = character(0),
-                                                   tissues = character(0)))
+                                                   celltypes = default_celltype_track_keys,
+                                                   tissues = character(0),
+                                                   annotations = default_annotation_keys))
 
   output$download_rna_expression <- downloadHandler(
     filename = function() {
@@ -1505,6 +1701,21 @@ server <- function(input, output, session) {
     contentType = "text/tab-separated-values"
   )
 
+  output$download_snps <- downloadHandler(
+    filename = function() {
+      region <- req(genome_region())
+      paste0("rice_scatac_snps_chr", region$chr, "_",
+             region$start, "_", region$end, ".tsv")
+    },
+    content = function(file) {
+      region <- req(genome_region())
+      utils::write.table(snp_download_table(scatac_genome, region), file,
+                         sep = "\t", quote = FALSE, row.names = FALSE,
+                         na = "")
+    },
+    contentType = "text/tab-separated-values"
+  )
+
   output$download_links <- downloadHandler(
     filename = function() {
       region <- req(genome_region())
@@ -1528,7 +1739,7 @@ server <- function(input, output, session) {
     if (is.null(scrna)) return(tags$p("RNA data are unavailable."))
     gene <- selected_rna_gene()
     tags$p(class = "download-selection",
-           if (is.null(gene)) "Choose a gene in scRNA Atlas first." else
+           if (is.null(gene)) "Choose a gene in snRNA Atlas first." else
              paste("Gene:", gene$gene_id),
            " · ", format(length(visible_rna_cells()), big.mark = ","),
            " matching cells")
@@ -1539,7 +1750,7 @@ server <- function(input, output, session) {
     feature <- if (is.null(input$atac_activity_matrix)) NULL else
       selected_atac_feature()
     tags$p(class = "download-selection",
-           if (is.null(feature)) "Choose a feature in scATAC Browser first." else
+           if (is.null(feature)) "Choose a feature in snATAC Browser first." else
              paste("Feature:", feature),
            " · ", format(sum(atac_activity_mask()), big.mark = ","),
            " matching cells")
@@ -1549,7 +1760,7 @@ server <- function(input, output, session) {
     region <- genome_region()
     if (is.null(region))
       return(tags$p(class = "download-selection",
-                    "Search a gene or locus in scATAC Browser first."))
+                    "Search a gene or locus in snATAC Browser first."))
     tags$p(class = "download-selection",
            paste0("Chr ", region$chr, ":", region$start, "-", region$end),
            " · ", length(genome_track_keys()), " selected tracks")
@@ -1562,18 +1773,24 @@ server <- function(input, output, session) {
     updateSelectizeInput(session, "atac_track_celltypes",
                          choices = stats::setNames(celltype_groups$key,
                                                    celltype_groups$label),
-                         selected = character(0), server = TRUE)
+                         selected = default_celltype_track_keys, server = TRUE)
     updateSelectizeInput(session, "atac_track_tissues",
                          choices = stats::setNames(tissue_groups$key,
                                                    tissue_groups$label),
                          selected = character(0), server = TRUE)
+    annotation_tracks <- scatac_genome$annotation_manifest$tracks
+    updateSelectizeInput(session, "atac_annotation_tracks",
+                         choices = stats::setNames(annotation_tracks$key,
+                                                   annotation_tracks$label),
+                         selected = default_annotation_keys, server = TRUE)
   }
 
   observeEvent(input$atac_apply_track_filters, {
     applied_genome_track_filters(list(
       grouping = input$atac_track_grouping,
       celltypes = input$atac_track_celltypes,
-      tissues = input$atac_track_tissues
+      tissues = input$atac_track_tissues,
+      annotations = input$atac_annotation_tracks
     ))
   })
 
@@ -1593,13 +1810,15 @@ server <- function(input, output, session) {
 
   output$atac_genome_plot_ui <- renderUI({
     n_tracks <- length(genome_track_keys())
+    n_annotations <- length(applied_genome_track_filters()$annotations)
     region <- genome_region()
     n_genes <- if (is.null(region)) 0L else min(80L, sum(
       scatac_genome$genes$chr == region$chr &
         scatac_genome$genes$end >= region$start &
         scatac_genome$genes$start <= region$end
     ))
-    height <- max(700L, 240L + 65L * n_tracks + 24L * n_genes)
+    height <- max(760L, 305L + 65L * n_tracks +
+                    60L * n_annotations + 24L * n_genes)
     plotly::plotlyOutput("atac_genome_plot", height = paste0(height, "px"))
   })
 
@@ -1651,7 +1870,8 @@ server <- function(input, output, session) {
     prepare_genome_plot_data(scatac_genome, region, keys,
                              isTRUE(input$atac_show_peaks),
                              isTRUE(input$atac_show_links),
-                             coverage = coverage)
+                             coverage = coverage,
+                             annotation_keys = applied_genome_track_filters()$annotations)
   })
 
   genome_plot <- reactive({
@@ -1681,6 +1901,12 @@ server <- function(input, output, session) {
   output$atac_genome_summary <- renderText({
     data <- genome_plot_data()
     paste(nrow(data$groups), "coverage tracks ·",
+          length(data$annotation_y), "reference annotation tracks ·",
+          data$all_annotation_count, "annotation intervals",
+          if (data$all_annotation_count > nrow(data$annotations))
+            paste0("(summarized to ", nrow(data$annotations), " displayed segments)")
+          else "", "·",
+          data$all_snp_count, "SNP–trait associations ·",
           data$all_peak_count, "peaks", if (data$all_peak_count > nrow(data$peaks))
             paste0("(top ", nrow(data$peaks), " drawn)") else "", "·",
           data$all_gene_count, "genes",
@@ -2876,15 +3102,15 @@ server <- function(input, output, session) {
     rna_description <- switch(
       rna_state,
       available = "View this gene's expression across cells and cell types on the t-SNE map.",
-      unavailable = "This gene ID is not present in the scRNA expression matrix.",
+      unavailable = "This gene ID is not present in the snRNA expression matrix.",
       pending = "The RNA atlas will show this gene when final data are connected.",
       not_applicable = "Expression on a t-SNE view requires a RAPDB gene ID."
     )
     atac_description <- switch(
       atac_state,
       available = if (gene_query)
-        "View gene score and base-resolution chromatin accessibility near this gene." else
-        "View base-resolution chromatin accessibility, peaks, and nearby genes.",
+        "View gene score, chromatin accessibility, and nearby trait-associated SNPs." else
+        "View chromatin accessibility, peaks, trait-associated SNPs, and nearby genes.",
       unavailable = if (gene_query)
         "This gene ID is not present in the ATAC atlas." else
         "This interval is outside the ATAC reference chromosomes.",
@@ -2902,16 +3128,16 @@ server <- function(input, output, session) {
       ),
       tags$div(
         class = "home-grid result-grid",
-        home_result_card("01 / TRANSCRIPTOME", "scRNA expression", rna_description,
+        home_result_card("01 / TRANSCRIPTOME", "snRNA expression", rna_description,
                          "t-SNE and cell-type expression", rna_state,
-                         "home_result_rna", "Open scRNA Atlas"),
+                         "home_result_rna", "Open snRNA Atlas"),
         home_result_card("02 / CHROMATIN",
-                         if (gene_query) "scATAC gene score" else "scATAC accessibility",
+                         if (gene_query) "snATAC gene score" else "snATAC accessibility",
                          atac_description,
                          if (identical(atac_state, "available"))
-                           "1 bp coverage, peaks, and peak–gene links" else
+                           "1 bp coverage, peaks, SNPs, and peak–gene links" else
                          "Coverage, peaks, and peak–gene links", atac_state,
-                         "home_result_atac", "Open scATAC Browser")
+                         "home_result_atac", "Open snATAC Browser")
       )
     )
   })
@@ -2982,7 +3208,7 @@ server <- function(input, output, session) {
     if (nzchar(query)) {
       gene <- find_rna_gene(query)
       if (is.null(gene)) {
-        showNotification("This gene is not present in the scRNA expression matrix.",
+        showNotification("This gene is not present in the snRNA expression matrix.",
                          type = "warning", duration = 6)
         return()
       }

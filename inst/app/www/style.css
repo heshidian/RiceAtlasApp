@@ -753,6 +753,10 @@ p {
 }
 
 .expression-panel {
+  margin-top: 0;
+}
+
+.expression-panel + .tsne-panel {
   margin-top: 17px;
 }
 
@@ -771,10 +775,38 @@ p {
   font-size: 12px;
 }
 
+.rna-tsne-scale-controls {
+  margin: 4px 0 18px;
+  padding-bottom: 4px;
+}
+
+.rna-tsne-scale-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(210px, 1fr);
+  gap: 16px;
+}
+
+.rna-tsne-palette-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 700px) {
+  .rna-tsne-scale-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .expression-plot-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+}
+
+.expression-panel .expression-plot-grid {
+  grid-template-columns: repeat(2, minmax(440px, 1fr));
+  overflow-x: auto;
 }
 
 .expression-plot-card {
@@ -790,6 +822,17 @@ p {
   margin: 0;
   font-size: 16px;
   font-weight: 700;
+}
+
+.expression-panel .expression-card-heading {
+  align-items: stretch;
+  flex-direction: column;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+}
+
+.expression-panel .expression-card-heading .plot-export-controls {
+  justify-content: flex-start;
 }
 
 .empty-view {
@@ -1060,12 +1103,43 @@ p {
 }
 
 .guide-card {
+  display: flex;
+  flex-direction: column;
   min-height: 230px;
   padding: 27px;
 }
 
 .guide-card h2 {
   font-size: 21px;
+}
+
+.guide-screenshot {
+  margin: auto 0 0;
+  padding-top: 18px;
+}
+
+.guide-screenshot a {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.guide-screenshot a:hover,
+.guide-screenshot a:focus-visible {
+  border-color: var(--accent);
+}
+
+.guide-screenshot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.guide-screenshot figcaption {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .association-pairs {
@@ -1149,10 +1223,6 @@ p {
 }
 
 @media (max-width: 700px) {
-  .expression-plot-card .shiny-plot-output {
-    min-width: 620px;
-  }
-
   .site-shell {
     padding: 28px 16px 50px;
   }
