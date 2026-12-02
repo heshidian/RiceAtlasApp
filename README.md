@@ -6,7 +6,7 @@ RiceAtlasApp is an R Shiny package for exploring rice single-nucleus RNA-seq (sn
 
 ## Install and run
 
-On Windows, macOS, or Linux, run the following in the R or RStudio Console:
+Run the following in the R or RStudio Console:
 
 ```r
 install.packages(c("BiocManager", "remotes", "shiny", "Matrix", "plotly",
@@ -18,21 +18,19 @@ remotes::install_github("heshidian/RiceAtlasApp", dependencies = FALSE,
 RiceAtlasApp::run_app()
 ```
 
-If `install_github()` fails to download the package on Windows, open the
+If `install_github()` fails to download the package, open the
 [GitHub repository](https://github.com/heshidian/RiceAtlasApp), select
-**Code > Download ZIP**, and extract the archive to a folder with an English
-path. For example, if the extracted folder is `C:/RPackages/RiceAtlasApp-main`,
-run the following in the R or RStudio Console:
+**Code > Download ZIP**, and extract the archive. Then run:
 
 ```r
-remotes::install_local("C:/RPackages/RiceAtlasApp-main",
+remotes::install_local("PATH_TO_EXTRACTED_FOLDER/RiceAtlasApp-main",
                        dependencies = FALSE, build = FALSE,
                        upgrade = "never", force = TRUE)
 RiceAtlasApp::run_app()
 ```
 
-Replace `C:/RPackages/RiceAtlasApp-main` with the actual path to the extracted
-folder on your computer.
+Replace `PATH_TO_EXTRACTED_FOLDER` with the actual extraction location. Use an
+English path with forward slashes.
 
 The repository includes approximately 3.8 GB of atlas data, so installation
 requires a substantial download and free disk space. If a dependency needs to
