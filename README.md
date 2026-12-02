@@ -1,6 +1,6 @@
 # RiceAtlasApp
 
-RiceAtlasApp is an R Shiny package for exploring rice single-nucleus RNA-seq (snRNA-seq) and single-nucleus ATAC-seq (snATAC-seq) atlases. It provides t-SNE maps, gene expression and chromatin activity views, genome tracks with conserved elements, five histone marks, and trait-associated SNPs, peak annotations, peak–gene links, and downloads of selected data.
+RiceAtlasApp is an R Shiny package for exploring rice single-nucleus RNA-seq (snRNA-seq) and single-nucleus ATAC-seq (snATAC-seq) atlases. It provides t-SNE cell maps, snRNA-seq gene expression, snATAC-seq chromatin accessibility and feature activity, genome tracks with conserved elements, five histone marks, and trait-associated SNPs, peak annotations, peak–gene links, and downloads of selected data.
 
 ![RiceAtlasApp home page](docs/images/home.png)
 

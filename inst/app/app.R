@@ -1060,8 +1060,8 @@ ui <- navbarPage(
           tags$span(class = "eyebrow", "RICE SINGLE-NUCLEUS ATLAS"),
           tags$h1("Explore expression and chromatin accessibility together."),
           tags$p(
-            "A focused interface for examining cell identities, gene expression,",
-            " accessible regions, peak annotations, and peak–gene links."
+            "A focused interface for examining cell identities, snRNA-seq gene expression,",
+            " snATAC-seq accessible regions, peak annotations, and peak–gene links."
           ),
           tags$div(
             class = "home-search",
@@ -1233,7 +1233,7 @@ ui <- navbarPage(
       class = "site-shell workspace-shell",
       page_intro(
         "02 / CHROMATIN", "snATAC-seq Browser",
-        "Inspect ATAC cell annotations, then compare accessibility across tissues or cell types."
+        "Inspect snATAC-seq cell annotations, then compare accessibility across tissues or cell types."
       ),
       tags$div(
         class = "workspace-grid atac-grid",
@@ -1241,9 +1241,9 @@ ui <- navbarPage(
           class = "control-panel",
           tags$div(class = "panel-heading", tags$h2("Navigate"), tags$p("Search a gene or genomic interval.")),
           textInput("atac_locus", "Gene ID, symbol, or locus", placeholder = "e.g. gene or chromosome:start-end"),
-          actionButton("atac_search", "Search ATAC", class = "btn-primary-app full-width"),
+          actionButton("atac_search", "Search gene or locus", class = "btn-primary-app full-width"),
           tags$div(class = "panel-divider"),
-          tags$p(class = "small-label", "ATAC CELL MAP"),
+          tags$p(class = "small-label", "snATAC-seq CELL MAP"),
           selectInput("atac_tsne_tissue", "Highlight tissue on t-SNE",
                       choices = c("All tissues" = "all")),
           radioButtons("atac_tsne_color", "Color t-SNE by",
@@ -1259,7 +1259,7 @@ ui <- navbarPage(
             class = "visual-panel atac-tsne-panel",
             tags$div(
               class = "visual-heading",
-              tags$div(tags$span(class = "eyebrow", "ATAC CELL MAP"), tags$h2("t-SNE")),
+              tags$div(tags$span(class = "eyebrow", "snATAC-seq CELL MAP"), tags$h2("t-SNE")),
               tags$div(class = "plot-heading-actions",
                        tags$span(class = "view-status",
                                  textOutput("atac_data_status", inline = TRUE)),
@@ -1276,7 +1276,7 @@ ui <- navbarPage(
             class = "visual-panel atac-activity-panel",
             tags$div(
               class = "visual-heading",
-              tags$div(tags$span(class = "eyebrow", "ATAC MATRICES"),
+              tags$div(tags$span(class = "eyebrow", "snATAC-seq MATRICES"),
                        tags$h2("Feature activity")),
               conditionalPanel(
                 "input.atac_activity_view === 'tsne'",
@@ -1299,7 +1299,7 @@ ui <- navbarPage(
               class = "atac-activity-settings",
               tags$div(
                 class = "atac-filter-controls",
-                tags$p(class = "small-label", "ATAC FEATURE CELL FILTERS"),
+                tags$p(class = "small-label", "snATAC-seq FEATURE CELL FILTERS"),
                 selectizeInput("atac_activity_tissue_filter", "Tissues",
                                choices = NULL, multiple = TRUE,
                                options = list(placeholder = "All tissues")),
@@ -1315,7 +1315,7 @@ ui <- navbarPage(
                 "input.atac_activity_view === 'tsne'",
                 tags$div(
                   class = "expression-scale-controls atac-scale-controls",
-                  tags$p(class = "small-label", "ATAC t-SNE COLOR SCALE"),
+                  tags$p(class = "small-label", "snATAC-seq t-SNE COLOR SCALE"),
                   colourpicker::colourInput("atac_activity_color_low", "Low", value = "#f3eee7"),
                   colourpicker::colourInput("atac_activity_color_mid", "Middle", value = "#dfaa79"),
                   colourpicker::colourInput("atac_activity_color_high", "High", value = "#a64d31"),
@@ -1462,7 +1462,7 @@ ui <- navbarPage(
           class = "download-card",
           tags$span(class = "eyebrow", "snRNA-seq"),
           tags$h2("Expression and metadata"),
-          tags$p("Export the current gene's raw counts and log-normalized expression for cells matching the applied RNA tissue and cell-type filters."),
+          tags$p("Export the current gene's raw counts and log-normalized expression for cells matching the applied snRNA-seq tissue and cell-type filters."),
           uiOutput("download_rna_selection"),
           downloadButton("download_rna_expression", "Download selected gene expression (CSV)",
                          class = "btn-primary-app"),
@@ -1474,7 +1474,7 @@ ui <- navbarPage(
           class = "download-card",
           tags$span(class = "eyebrow", "snATAC-seq"),
           tags$h2("Feature activity and metadata"),
-          tags$p("Export the current gene score, motif, or peak values for cells matching the applied ATAC activity filters."),
+          tags$p("For snATAC-seq cells matching the applied filters, export the selected gene score, motif activity, or peak accessibility."),
           uiOutput("download_atac_selection"),
           downloadButton("download_atac_activity", "Download selected feature activity (CSV)",
                          class = "btn-primary-app"),
@@ -1519,35 +1519,35 @@ ui <- navbarPage(
           class = "guide-card",
           tags$span(class = "card-index", "01 / SEARCH THE ATLAS"),
           tags$h2("Start on the home page"),
-          tags$p("Enter a RAPDB gene ID to open RNA expression or ATAC gene score and nearby genome tracks. Enter a chromosome interval to open ATAC genome tracks directly. Unavailable results appear as grey cards."),
+          tags$p("Enter a RAPDB gene ID to open snRNA-seq gene expression or snATAC-seq gene score and nearby genome tracks. Enter a chromosome interval to open snATAC-seq genome tracks directly. Unavailable results appear as grey cards."),
           guide_screenshot("01-home.png", "Home page showing a RAPDB gene search and result cards")
         ),
         tags$article(
           class = "guide-card",
-          tags$span(class = "card-index", "02 / RNA EXPRESSION"),
+          tags$span(class = "card-index", "02 / snRNA-seq EXPRESSION"),
           tags$h2("Explore the snRNA-seq atlas"),
           tags$p("Color the t-SNE by cell type, tissue, or gene expression. Enter a gene and choose multiple tissues or cell types, then click Update view: matching cells remain colored and the others stay grey. The same applied filters update violin or dot plots above the t-SNE by cell type and tissue. Adjust the expression color scale inside the t-SNE panel and download plots at a chosen size."),
           guide_screenshot("02-snrna.png", "snRNA-seq atlas showing expression by cell type and tissue")
         ),
         tags$article(
           class = "guide-card",
-          tags$span(class = "card-index", "03 / ATAC ACTIVITY"),
-          tags$h2("Explore ATAC features"),
-          tags$p("Use the ATAC t-SNE cell map, then choose a RAPDB gene score, TF motif, or peak interval. View feature activity on t-SNE or as violin plots by cell type and tissue. Choose tissues and cell types, then click Apply filters to update both activity views. Adjust the t-SNE color scale and download plots at a chosen size."),
+          tags$span(class = "card-index", "03 / snATAC-seq ACTIVITY"),
+          tags$h2("Explore snATAC-seq features"),
+          tags$p("Use the snATAC-seq t-SNE cell map, then choose a RAPDB gene score, TF motif, or peak interval. View feature activity on t-SNE or as violin plots by cell type and tissue. Choose tissues and cell types, then click Apply filters to update both activity views. Adjust the t-SNE color scale and download plots at a chosen size."),
           guide_screenshot("03-snatac-activity.png", "snATAC-seq feature activity controls and gene score t-SNE")
         ),
         tags$article(
           class = "guide-card",
           tags$span(class = "card-index", "04 / GENOME TRACKS"),
           tags$h2("Inspect accessibility and annotations"),
-          tags$p("Search a gene or locus in the ATAC browser. Five cell-type coverage tracks appear by default; select others or switch to tissues, then click Apply filters. Six reference annotation tracks show conserved elements and five histone marks; select any combination in the same panel. Intervals are placed by chromosome and genomic position. Inspect peak classes, SNP–trait associations, gene IDs with strand direction, and peak–gene links. Drag to zoom or enter a precise locus."),
+          tags$p("Search a gene or locus in the snATAC-seq browser. Five cell-type coverage tracks appear by default; select others or switch to tissues, then click Apply filters. Six reference annotation tracks show conserved elements and five histone marks; select any combination in the same panel. Intervals are placed by chromosome and genomic position. Inspect peak classes, SNP–trait associations, gene IDs with strand direction, and peak–gene links. Drag to zoom or enter a precise locus."),
           guide_screenshot("04-genome-tracks.png", "snATAC-seq genome view showing conserved elements and five histone-mark tracks")
         ),
         tags$article(
           class = "guide-card",
           tags$span(class = "card-index", "05 / DOWNLOAD DATA"),
           tags$h2("Export current selections"),
-          tags$p("The Downloads page exports the current RNA gene and matching cells, the selected ATAC feature and matching cells, and bigWigs for the applied tracks in the current genomic window. Peak annotations, peak–gene links, and SNP–trait associations are exported for that window."),
+          tags$p("The Downloads page exports the current gene and matching cells from the snRNA-seq atlas, the selected snATAC-seq feature and matching cells, and bigWigs for the applied tracks in the current genomic window. Peak annotations, peak–gene links, and SNP–trait associations are exported for that window."),
           guide_screenshot("05-downloads.png", "Downloads page showing expression, activity, bigWig, peak, link, and SNP exports")
         )
       )
@@ -1736,7 +1736,7 @@ server <- function(input, output, session) {
   observeEvent(input$download_go_genome, go_to("atac"))
 
   output$download_rna_selection <- renderUI({
-    if (is.null(scrna)) return(tags$p("RNA data are unavailable."))
+    if (is.null(scrna)) return(tags$p("snRNA-seq data are unavailable."))
     gene <- selected_rna_gene()
     tags$p(class = "download-selection",
            if (is.null(gene)) "Choose a gene in snRNA-seq Atlas first." else
@@ -1746,7 +1746,7 @@ server <- function(input, output, session) {
   })
 
   output$download_atac_selection <- renderUI({
-    if (is.null(scatac)) return(tags$p("ATAC data are unavailable."))
+    if (is.null(scatac)) return(tags$p("snATAC-seq data are unavailable."))
     feature <- if (is.null(input$atac_activity_matrix)) NULL else
       selected_atac_feature()
     tags$p(class = "download-selection",
@@ -2542,7 +2542,7 @@ server <- function(input, output, session) {
   })
 
   output$atac_data_status <- renderText({
-    if (is.null(scatac)) "ATAC cell map pending" else
+    if (is.null(scatac)) "snATAC-seq cell map pending" else
       paste(format(scatac$manifest$n_cells, big.mark = ","), "cells ·",
             scatac$manifest$n_cell_types, "cell types")
   })
@@ -2668,7 +2668,7 @@ server <- function(input, output, session) {
     if (is.null(values)) return(NULL)
     if (!is.numeric(values) || length(values) != nrow(scatac$cells) ||
         anyNA(values) || any(!is.finite(values))) {
-      stop("Invalid per-cell ATAC values for ", selected_atac_feature())
+      stop("Invalid per-cell snATAC-seq values for ", selected_atac_feature())
     }
     values
   })
@@ -2788,7 +2788,7 @@ server <- function(input, output, session) {
   })
 
   output$atac_activity_status <- renderText({
-    if (is.null(scatac_matrices)) return("ATAC matrix summaries are being prepared.")
+    if (is.null(scatac_matrices)) return("snATAC-seq matrix summaries are being prepared.")
     key <- input$atac_activity_matrix
     if (is.null(key)) return("")
     count <- scatac_matrices$manifest$feature_counts[[key]]
@@ -2881,8 +2881,8 @@ server <- function(input, output, session) {
 
   output$atac_map <- renderUI({
     if (is.null(scatac)) {
-      empty_view("ATAC t-SNE", "Cell map will appear here",
-                 "The annotated ATAC cells have not been connected.", "tsne-empty")
+      empty_view("snATAC-seq t-SNE", "Cell map will appear here",
+                 "The annotated snATAC-seq cells have not been connected.", "tsne-empty")
     } else {
       tags$div(
         class = "rna-plot-layout has-celltype-legend",
@@ -2971,7 +2971,7 @@ server <- function(input, output, session) {
     if (is.null(scatac)) return(NULL)
     click <- suppressWarnings(plotly::event_data("plotly_click", source = "atac_tsne"))
     if (is.null(click) || is.null(click$customdata)) {
-      return(tags$p("Click a cell in the ATAC t-SNE to inspect its annotation and sample."))
+      return(tags$p("Click a cell in the snATAC-seq t-SNE to inspect its annotation and sample."))
     }
     cell_index <- match(as.character(click$customdata[[1]]), scatac$cells$cell_id)
     if (is.na(cell_index)) return(NULL)
@@ -3103,7 +3103,7 @@ server <- function(input, output, session) {
       rna_state,
       available = "View this gene's expression across cells and cell types on the t-SNE map.",
       unavailable = "This gene ID is not present in the snRNA-seq expression matrix.",
-      pending = "The RNA atlas will show this gene when final data are connected.",
+      pending = "The snRNA-seq atlas will show this gene when final data are connected.",
       not_applicable = "Expression on a t-SNE view requires a RAPDB gene ID."
     )
     atac_description <- switch(
@@ -3112,10 +3112,10 @@ server <- function(input, output, session) {
         "View gene score, chromatin accessibility, and nearby trait-associated SNPs." else
         "View chromatin accessibility, peaks, trait-associated SNPs, and nearby genes.",
       unavailable = if (gene_query)
-        "This gene ID is not present in the ATAC atlas." else
-        "This interval is outside the ATAC reference chromosomes.",
+        "This gene ID is not present in the snATAC-seq atlas." else
+        "This interval is outside the snATAC-seq reference chromosomes.",
       pending = if (gene_query)
-        "The ATAC gene score will appear when matrix data are connected." else
+        "The snATAC-seq gene score will appear when matrix data are connected." else
         "Genome coverage, peaks, and links for this interval are being connected."
     )
     tags$section(

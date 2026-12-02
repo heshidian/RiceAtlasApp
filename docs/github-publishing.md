@@ -18,13 +18,13 @@ git init -b main
 git remote add origin https://github.com/heshidian/RiceAtlasApp.git
 git add .gitignore .Rbuildignore DESCRIPTION LICENSE LICENSE.md NAMESPACE README.md R man docs data-raw inst/app inst/extdata/scrna inst/extdata/scatac/genome
 git add -- inst/extdata/scatac ':(exclude)inst/extdata/scatac/matrices/gene_score_all_cells' ':(exclude)inst/extdata/scatac/matrices/peak_all_cells'
-git commit -m "Add app, metadata, RNA atlas, and genome tracks"
+git commit -m "Add app, metadata, snRNA-seq atlas, and genome tracks"
 git push -u origin main
 git add inst/extdata/scatac/matrices/gene_score_all_cells
-git commit -m "Add full ATAC gene scores"
+git commit -m "Add full snATAC-seq gene scores"
 git push
 git add inst/extdata/scatac/matrices/peak_all_cells
-git commit -m "Add full ATAC peak matrix"
+git commit -m "Add full snATAC-seq peak matrix"
 git push
 git tag -a v0.0.1 -m "Rice Single-Nucleus Atlas 0.0.1"
 git push origin v0.0.1

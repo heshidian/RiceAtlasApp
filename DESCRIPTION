@@ -3,8 +3,8 @@ Title: Explore the Rice Single-Nucleus Atlas
 Version: 0.0.2
 Authors@R: person(given = "Rice Atlas", family = "Team", email = "he_shidian@163.com", role = c("aut", "cre"))
 Description: A Shiny interface for exploring rice snRNA-seq and snATAC-seq
-    results. The RNA atlas includes cell annotations, t-SNE coordinates, and
-    sparse counts for gene-expression queries. The ATAC atlas includes
+    results. The snRNA-seq atlas includes cell annotations, t-SNE coordinates,
+    and sparse counts for gene-expression queries. The snATAC-seq atlas includes
     annotated cells, t-SNE coordinates, grouped gene score, motif, and peak
     activity summaries, per-cell activity for every gene, motif, and peak,
     and base-resolution pseudo-bulk genome tracks with peak, linkage, gene,

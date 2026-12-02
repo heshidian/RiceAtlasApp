@@ -11,8 +11,8 @@ required.
 
 Enter a RAPDB gene ID such as `Os12g0291100` on Home. The result cards open the
 snRNA-seq and snATAC-seq views when the gene is present. Enter a genomic
-interval such as `1:100000-120000` to open the snATAC-seq genome view; the RNA
-card is inactive for interval searches.
+interval such as `1:100000-120000` to open the snATAC-seq genome view; the
+snRNA-seq card is inactive for interval searches.
 
 ## Explore snRNA-seq expression
 
